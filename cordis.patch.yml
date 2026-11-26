@@ -1,6 +1,4 @@
 - insert:
     - id: input-history
       name: '@kabxx/dsh-input-history'
-      config:
-        scope: global
-        maxEntries: 100
+      config: {}

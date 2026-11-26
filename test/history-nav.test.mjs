@@ -4,6 +4,7 @@ import {
   createHistoryNav,
   extractSubmittedPrompt,
   findTrailingTriggerOffsetInLastLine,
+  mergeSessionHistory,
   mightOpenTriggerMenu,
   prependHistoryPrompt,
 } from '../src/shared/history-nav.js'
@@ -246,4 +247,65 @@ test('findTrailingTriggerOffsetInLastLine locates safe last-line offsets for mul
   assert.equal(findTrailingTriggerOffsetInLastLine('line 1\nsee https://example.com/a/b'), -1)
   assert.equal(findTrailingTriggerOffsetInLastLine('line 1\nemail user@example.com'), -1)
   assert.equal(findTrailingTriggerOffsetInLastLine('line 1\nplain tail'), -1)
+})
+
+test('mergeSessionHistory interleaves durable entries and local slash commands in exact order (including P2 re-sent head and full-list scenarios)', () => {
+  // Without local slash commands, directly mirrors durable prompts.
+  assert.deepEqual(
+    mergeSessionHistory([{ prompt: 'm2', order: 2 }, { prompt: 'm1', order: 1 }], [], 100),
+    ['m2', 'm1'],
+  )
+
+  // Local slash command recorded before initial projection arrives (afterOrder: null) stays in front.
+  assert.deepEqual(
+    mergeSessionHistory(
+      [{ prompt: 'm2', order: 2 }, { prompt: 'm1', order: 1 }],
+      [{ prompt: '/plan', afterOrder: null, localSeq: 1 }],
+      100,
+    ),
+    ['/plan', 'm2', 'm1'],
+  )
+
+  // Durable prompt arriving after a local slash command prepends ahead of it.
+  assert.deepEqual(
+    mergeSessionHistory(
+      [{ prompt: 'm2', order: 2 }, { prompt: 'm1', order: 1 }],
+      [{ prompt: '/plan', afterOrder: 1, localSeq: 1 }],
+      100,
+    ),
+    ['m2', '/plan', 'm1'],
+  )
+
+  // P2 exact regression: session had [A (1)], tab ran /plan (afterOrder: 1),
+  // then another client sent B (2) and re-sent A (3).
+  // B must appear right after A and ahead of /plan — NEVER pushed to the tail.
+  assert.deepEqual(
+    mergeSessionHistory(
+      [{ prompt: 'A', order: 3 }, { prompt: 'B', order: 2 }],
+      [{ prompt: '/plan', afterOrder: 1, localSeq: 1 }],
+      100,
+    ),
+    ['A', 'B', '/plan'],
+  )
+
+  // P2 full-list regression: when durable history is already at full capacity
+  // (limit = 3), sending B and re-sending old head A must NOT drop B.
+  assert.deepEqual(
+    mergeSessionHistory(
+      [{ prompt: 'A', order: 5 }, { prompt: 'B', order: 4 }, { prompt: 'C', order: 2 }],
+      [{ prompt: '/plan', afterOrder: 3, localSeq: 1 }],
+      3,
+    ),
+    ['A', 'B', '/plan'],
+  )
+
+  // Slash command that also produces a newer durable prompt deduplicates cleanly.
+  assert.deepEqual(
+    mergeSessionHistory(
+      [{ prompt: '/skill', order: 2 }, { prompt: 'm1', order: 1 }],
+      [{ prompt: '/skill', afterOrder: 1, localSeq: 1 }],
+      100,
+    ),
+    ['/skill', 'm1'],
+  )
 })

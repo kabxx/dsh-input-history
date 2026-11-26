@@ -2,7 +2,7 @@
   "name": "@kabxx/dsh-input-history",
   "version": "0.1.0",
   "type": "module",
-  "description": "Navigate previous DeepSeek Harness composer prompts with Up and Down arrow keys.",
+  "description": "Navigate previous prompts of the current DeepSeek Harness session with Up and Down arrow keys.",
   "license": "MIT",
   "publishConfig": {
     "access": "public"
@@ -17,7 +17,7 @@
   },
   "scripts": {
     "build": "node scripts/build-client.mjs",
-    "check": "npm run build && node --check src/host/index.js && node --check src/host/history-store.js && node --check src/host/dsh-modules.js && node --check src/shared/constants.js && node --check src/shared/history-nav.js && node --check scripts/build-client.mjs && node --check dist/client.js",
+    "check": "npm run build && node --check src/host/index.js && node --check src/host/projection.js && node --check src/shared/constants.js && node --check src/shared/history-nav.js && node --check scripts/build-client.mjs && node --check dist/client.js",
     "prepack": "npm run build",
     "test": "node --test test/*.test.mjs"
   },
@@ -47,9 +47,7 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-connection",
-        "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-plugin-manager"
+        "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }
   }

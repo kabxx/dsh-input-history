@@ -1,10 +1,10 @@
 /**
- * Pure input history navigation state machine.
+ * Pure input history navigation state machine and per-session history merge helpers.
  *
  * Navigation semantics:
  * - History list is newest-first (index 0 = most recent prompt).
  * - Entering history (index === -1) on ArrowUp triggers only when the composer
- *   is empty (and has no structured claim/chip content).
+ *   is empty (and has no structured claim/chip/attachment/quote content).
  * - While browsing (index >= 0):
  *   - ArrowUp on the first visual line moves to older entries (index + 1);
  *     on a multi-line entry when not on the first line, it yields to normal
@@ -15,22 +15,23 @@
  *     ArrowUp presses step smoothly through entries; on single-line entries or
  *     any ArrowDown, caret lands at the end.
  * - Any manual edit (text diverging from the active history entry, or a chip /
- *   command claim / submission phase change) exits browsing mode immediately.
+ *   command claim / attachment / quote / submission phase change) exits
+ *   browsing mode immediately.
  */
 
-import { normalizePrompt } from './constants.js'
+import { MAX_ENTRIES, normalizePrompt } from './constants.js'
 
 /**
  * Insert or move a prompt to the front of a newest-first history list
- * (global deduplication by normalized prompt text).
- * Rejects blank or over-length prompts identically to Host `normalizePrompt`.
+ * (deduplicated by normalized prompt text).
+ * Rejects blank or over-length prompts identically to `normalizePrompt`.
  *
  * @param {readonly string[]} list
  * @param {string} rawPrompt
- * @param {number} maxEntries
+ * @param {number} [maxEntries]
  * @returns {string[]}
  */
-export function prependHistoryPrompt(list, rawPrompt, maxEntries = 100) {
+export function prependHistoryPrompt(list, rawPrompt, maxEntries = MAX_ENTRIES) {
   const trimmed = normalizePrompt(rawPrompt)
   if (trimmed === null) return Array.isArray(list) ? [...list] : []
   const next = [trimmed]
@@ -47,6 +48,119 @@ export function prependHistoryPrompt(list, rawPrompt, maxEntries = 100) {
 }
 
 /**
+ * Sanitize a durable projection payload into newest-first `{ prompt, order }`
+ * entries. Strictly expects `{ prompt: string, order: number }` tuples emitted
+ * by the Host `kabxxInputHistory` projection.
+ *
+ * @param {unknown} raw
+ * @param {number} [maxEntries]
+ * @returns {Array<{ prompt: string, order: number }>}
+ */
+export function normalizeProjectionEntries(raw, maxEntries = MAX_ENTRIES) {
+  if (!Array.isArray(raw)) return []
+  const limit = Math.max(1, maxEntries)
+  const out = []
+  const seen = new Set()
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    if (typeof item.prompt !== 'string' || item.prompt.length === 0) continue
+    if (!Number.isSafeInteger(item.order) || item.order < 1) continue
+    if (seen.has(item.prompt)) continue
+    seen.add(item.prompt)
+    out.push({ prompt: item.prompt, order: item.order })
+    if (out.length >= limit) break
+  }
+  return out
+}
+
+/**
+ * Return the highest durable `order` present in a projection entry list, or `0`
+ * when the session has no durable prompts yet.
+ *
+ * @param {readonly { prompt: string, order: number }[]} entries
+ * @returns {number}
+ */
+export function getProjectionHeadOrder(entries) {
+  let maxOrder = 0
+  if (!Array.isArray(entries)) return 0
+  for (const item of entries) {
+    if (item && Number.isSafeInteger(item.order) && item.order > maxOrder) {
+      maxOrder = item.order
+    }
+  }
+  return maxOrder
+}
+
+/**
+ * Merge durable Host projection entries (`{ prompt, order }[]`) with ephemeral
+ * client-side slash commands (`{ prompt, afterOrder, localSeq }[]`) into a
+ * single newest-first, deduplicated prompt list capped at `maxEntries`.
+ *
+ * Ordering is exact and independent of list heuristics:
+ * - Every durable prompt carries its monotonic Host `order` (`>= 1`).
+ * - Every local slash command carries `afterOrder` (the durable head `order`
+ *   when the command was submitted, or `headOrder` if recorded before the first
+ *   projection arrived) plus a monotonic `localSeq` (`>= 1`).
+ * - Sorting descending by `(primaryOrder, localSeq)` guarantees exact
+ *   chronological interleaving even when another tab sends new messages AND
+ *   re-sends the previous head prompt while the list is at full `MAX_ENTRIES`.
+ *
+ * @param {readonly { prompt: string, order: number }[] | undefined} durableEntries
+ * @param {readonly { prompt: string, afterOrder: number | null, localSeq: number }[] | undefined} localCommands
+ * @param {number} [maxEntries]
+ * @returns {string[]}
+ */
+export function mergeSessionHistory(durableEntries, localCommands, maxEntries = MAX_ENTRIES) {
+  const limit = Math.max(1, maxEntries)
+  const durable = normalizeProjectionEntries(durableEntries, limit)
+  const hasLocal = Array.isArray(localCommands) && localCommands.length > 0
+
+  if (!hasLocal) {
+    return durable.map(entry => entry.prompt)
+  }
+
+  const headOrder = getProjectionHeadOrder(durable)
+  /** @type {Array<{ prompt: string, primary: number, secondary: number }>} */
+  const combined = []
+
+  for (const entry of durable) {
+    combined.push({
+      prompt: entry.prompt,
+      primary: entry.order,
+      secondary: 0,
+    })
+  }
+
+  for (const cmd of localCommands) {
+    if (!cmd || typeof cmd.prompt !== 'string' || cmd.prompt.length === 0) continue
+    if (!Number.isSafeInteger(cmd.localSeq) || cmd.localSeq < 1) continue
+    const primary = Number.isSafeInteger(cmd.afterOrder) && cmd.afterOrder >= 0
+      ? cmd.afterOrder
+      : headOrder
+    combined.push({
+      prompt: cmd.prompt,
+      primary,
+      secondary: cmd.localSeq,
+    })
+  }
+
+  combined.sort((a, b) => {
+    if (b.primary !== a.primary) return b.primary - a.primary
+    return b.secondary - a.secondary
+  })
+
+  const out = []
+  const seen = new Set()
+  for (const item of combined) {
+    if (seen.has(item.prompt)) continue
+    seen.add(item.prompt)
+    out.push(item.prompt)
+    if (out.length >= limit) break
+  }
+  return out
+}
+
+/**
  * Create a mutable, self-contained history navigation controller for one composer.
  * @param {readonly string[]} [initialHistory]
  */
@@ -56,7 +170,7 @@ export function createHistoryNav(initialHistory = []) {
   /**
    * `-1` when not browsing; `0..history.length-1` when pointing at a live entry;
    * `history.length` (with `evictedPrompt !== null`) when a background update
-   * pushed the currently viewed oldest entry past `maxEntries` so ArrowDown
+   * pushed the currently viewed oldest entry past `MAX_ENTRIES` so ArrowDown
    * can still walk smoothly back through the list to the saved draft.
    * @type {number}
    */
@@ -83,7 +197,7 @@ export function createHistoryNav(initialHistory = []) {
   }
 
   /**
-   * Snapshot for UI indicators and tests.
+   * Snapshot for state inspection and tests.
    */
   function getState() {
     const active = currentActivePrompt()
@@ -110,13 +224,13 @@ export function createHistoryNav(initialHistory = []) {
   }
 
   /**
-   * Replace the backing history list (e.g. after a Host refresh or background update).
+   * Replace the backing history list (e.g. after a projection update).
    * If currently browsing:
    * - When the active prompt is still present, pin `index` to its new slot.
    * - When the active prompt was evicted off the tail of a non-empty list, keep
    *   browsing at the virtual tail slot (`index = history.length`) so ArrowDown
    *   still steps seamlessly back through newer entries to the saved draft.
-   * - When the list becomes empty (e.g. history cleared), exit browsing cleanly.
+   * - When the list becomes empty, exit browsing cleanly.
    *
    * @param {readonly string[]} nextHistory
    */
@@ -151,7 +265,7 @@ export function createHistoryNav(initialHistory = []) {
    * @param {string} rawPrompt
    * @param {number} [maxEntries]
    */
-  function recordLocal(rawPrompt, maxEntries = 100) {
+  function recordLocal(rawPrompt, maxEntries = MAX_ENTRIES) {
     history = prependHistoryPrompt(history, rawPrompt, maxEntries)
     reset()
     return getState()
@@ -160,14 +274,11 @@ export function createHistoryNav(initialHistory = []) {
   /**
    * Prepend a prompt received in the background (e.g. from another browser tab)
    * without disturbing the active composer text or browsing position.
-   * If currently browsing, relocates `index` (or parks at the virtual tail slot
-   * if the viewed oldest entry was pushed past `maxEntries`); once the user
-   * returns to an empty draft and presses ArrowUp, the new prompt is at index 0.
    *
    * @param {string} rawPrompt
    * @param {number} [maxEntries]
    */
-  function insertBackground(rawPrompt, maxEntries = 100) {
+  function insertBackground(rawPrompt, maxEntries = MAX_ENTRIES) {
     const nextHistory = prependHistoryPrompt(history, rawPrompt, maxEntries)
     return setHistory(nextHistory)
   }

@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "title": "dsh-input-history",
+    "description": "在对话输入框中按 ↑ / ↓ 方向键翻阅历史输入，支持多行折行、自定义作用域（全局 / 工作区 / 会话）与本地持久化。"
+  },
+  "config.scope.label": "历史作用域",
+  "config.scope.hint": "决定按 ↑ / ↓ 翻阅时包含哪些历史输入。",
+  "config.scope.global": "全局跨会话共享（默认）",
+  "config.scope.global.desc": "所有会话与工作区共享同一份持久化历史，按最近使用倒序排列。",
+  "config.scope.workspace": "按工作区隔离",
+  "config.scope.workspace.desc": "同一工作区内的多个会话共享历史，不同工作区互不干扰。",
+  "config.scope.session": "仅当前会话独立",
+  "config.scope.session.desc": "只翻阅当前会话中发送过的历史输入。",
+  "config.maxEntries.label": "最大历史条数",
+  "config.maxEntries.hint": "本地保留及按 ↑ / ↓ 可翻阅的最近记录上限（默认 100，范围 10–2000）。",
+  "config.save": "保存设置",
+  "config.saving": "正在保存…",
+  "config.saved": "设置已保存",
+  "config.readonly": "当前部署以只读方式存储设置，无法在线保存。",
+  "config.invalidMax": "请输入 10 到 2000 之间的整数。",
+  "config.loadError": "无法加载输入历史设置。",
+  "config.saveError": "保存设置失败。",
+  "config.storage.title": "本地历史记录",
+  "config.storage.countOne": "本地已保存 1 条历史输入",
+  "config.storage.count": "本地已保存 {count} 条历史输入",
+  "config.storage.empty": "暂无已保存的历史输入",
+  "config.clear": "清空历史记录",
+  "config.clear.confirm": "确认清空",
+  "config.clear.cancel": "取消",
+  "config.clear.clearing": "正在清空…",
+  "config.clear.done": "已清空所有历史输入",
+  "config.clear.error": "清空历史记录失败。"
+}

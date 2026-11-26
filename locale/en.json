@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "title": "dsh-input-history",
+    "description": "Cycle through previous composer prompts with Up and Down arrow keys, with multi-line support, configurable scope, and local persistence."
+  },
+  "config.scope.label": "History scope",
+  "config.scope.hint": "Choose which saved prompts Up and Down cycle through.",
+  "config.scope.global": "Global (default)",
+  "config.scope.global.desc": "Share saved prompts across all sessions and workspaces, ordered by most recent use.",
+  "config.scope.workspace": "Per workspace",
+  "config.scope.workspace.desc": "Share saved prompts across sessions in the same workspace.",
+  "config.scope.session": "Per session",
+  "config.scope.session.desc": "Show only prompts sent in the current session.",
+  "config.maxEntries.label": "Maximum entries",
+  "config.maxEntries.hint": "Recent prompts retained and available when cycling (default 100, range 10–2000).",
+  "config.save": "Save changes",
+  "config.saving": "Saving…",
+  "config.saved": "Settings saved",
+  "config.readonly": "Settings are read-only in this deployment and cannot be saved online.",
+  "config.invalidMax": "Enter a whole number between 10 and 2000.",
+  "config.loadError": "Could not load input history settings.",
+  "config.saveError": "Could not save settings.",
+  "config.storage.title": "Stored history",
+  "config.storage.countOne": "1 saved prompt in local storage",
+  "config.storage.count": "{count} saved prompts in local storage",
+  "config.storage.empty": "No saved prompts yet",
+  "config.clear": "Clear history",
+  "config.clear.confirm": "Confirm clear",
+  "config.clear.cancel": "Cancel",
+  "config.clear.clearing": "Clearing…",
+  "config.clear.done": "Input history cleared",
+  "config.clear.error": "Could not clear history."
+}

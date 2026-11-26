@@ -1,0 +1,56 @@
+{
+  "name": "@kabxx/dsh-input-history",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Navigate previous DeepSeek Harness composer prompts with Up and Down arrow keys.",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kabxx/dsh-input-history.git"
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+  },
+  "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "check": "npm run build && node --check src/host/index.js && node --check src/host/history-store.js && node --check src/host/dsh-modules.js && node --check src/shared/constants.js && node --check src/shared/history-nav.js && node --check scripts/build-client.mjs && node --check dist/client.js",
+    "prepack": "npm run build",
+    "test": "node --test test/*.test.mjs"
+  },
+  "exports": {
+    ".": "./src/host/index.js",
+    "./client": "./dist/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "src/host/",
+    "src/shared/",
+    "dist/client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "LICENSE",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

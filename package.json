@@ -1,6 +1,6 @@
 {
   "name": "@kabxx/dsh-input-history",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Navigate previous prompts of the current DeepSeek Harness session with Up and Down arrow keys.",
   "license": "MIT",
